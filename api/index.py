@@ -3,7 +3,7 @@ import requests
 from flask import Flask, request, jsonify
 
 app = Flask(__name__)
-KEY = "AIzaSyBHyrVewuYlCbqrP375Z4q5UabqvtmHpIY"
+KEY = os.environ.get("GEMINI_API_KEY")
 
 @app.route("/favicon.ico")
 def fav():
@@ -14,6 +14,9 @@ def fav():
 def handle(p):
     if request.method == "GET":
         return jsonify({"ok": True, "has_key": bool(KEY)})
+
+    if not KEY:
+        return jsonify({"error": "Missing GEMINI_API_KEY in Vercel Environment Variables"}), 500
 
     body = request.get_json() or {}
     msgs = body.get("history", [])
