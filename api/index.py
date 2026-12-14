@@ -1,17 +1,12 @@
 import os
 from flask import Flask, request, jsonify
-from google import genai
-from google.genai import types
+from groq import Groq
 
 app = Flask(__name__)
 
-api_key = os.environ.get("GEMINI_API_KEY")
-
-# 8-second timeout so Vercel never hangs indefinitely
-client = genai.Client(
-    api_key=api_key,
-    http_options=types.HttpOptions(timeout=8000)
-)
+# Reads your gsk_... key from Vercel Environment Variables (checks both names)
+api_key = os.environ.get("GROQ_API_KEY") or os.environ.get("GEMINI_API_KEY")
+client = Groq(api_key=api_key, timeout=8.0)
 
 @app.route("/favicon.ico")
 def favicon():
@@ -22,22 +17,31 @@ def favicon():
 def catch_all(path):
     if request.method == "GET":
         return jsonify({
-            "status": "Flask backend is running!",
+            "status": "Groq backend is running!",
             "key_loaded": bool(api_key),
-            "key_prefix": api_key[:6] if api_key else None
+            "key_prefix": api_key[:4] if api_key else None
         })
 
     try:
         data = request.get_json() or {}
-        history = data.get("history", [])
-        if not history:
+        raw_history = data.get("history", [])
+        if not raw_history:
             return jsonify({"error": "Empty message history received."}), 400
 
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=history
+        # Convert frontend history format to Groq/OpenAI chat format
+        messages = [
+            {"role": "system", "content": "You are a helpful, friendly AI assistant."}
+        ]
+        for msg in raw_history:
+            role = "assistant" if msg.get("role") == "model" else "user"
+            text = msg.get("parts", [{}])[0].get("text", "")
+            if text:
+                messages.append({"role": role, "content": text})
+
+        completion = client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=messages
         )
-        return jsonify({"reply": response.text})
+        return jsonify({"reply": completion.choices[0].message.content})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
-        
