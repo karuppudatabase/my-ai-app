@@ -28,9 +28,8 @@ def catch_all(path):
     if not history:
         return jsonify({"error": "Empty message history received."}), 400
 
-    # Complete Gemini REST API endpoint
     host = "generativelanguage" + ".googleapis.com"
-    full_url = f"https://{host}/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+    full_url = f"https://{host}/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}"
 
     try:
         res = requests.post(
