@@ -144,15 +144,15 @@
             color: var(--text-ai);
         }
         #image-preview-bar img {
-            height: 44px;
+            height: 48px;
             border-radius: 6px;
             margin-right: 10px;
         }
         .input-area {
             display: flex;
-            padding: 10px;
+            padding: 10px 8px;
             border-top: 1px solid var(--border-color);
-            gap: 6px;
+            gap: 5px;
             background: var(--bg-container);
             align-items: center;
             flex-shrink: 0;
@@ -161,14 +161,14 @@
             background: var(--bg-ai);
             color: var(--text-ai);
             border: 1px solid var(--border-color);
-            padding: 10px 12px;
+            padding: 10px 10px;
             border-radius: 8px;
             font-size: 16px;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            user-select: none;
+            flex-shrink: 0;
         }
         .icon-btn.recording {
             background: #ea4335;
@@ -178,7 +178,7 @@
         input[type="text"] {
             flex: 1;
             min-width: 0;
-            padding: 11px 12px;
+            padding: 11px 10px;
             border: 1px solid var(--border-color);
             background: var(--input-bg);
             color: var(--input-text);
@@ -187,13 +187,14 @@
             outline: none;
         }
         button#send-btn {
-            padding: 11px 16px;
+            padding: 11px 14px;
             background: #1a73e8;
             color: white;
             border: none;
             border-radius: 8px;
             font-size: 15px;
             cursor: pointer;
+            flex-shrink: 0;
         }
         button:disabled { background: #9aa0a6; }
     </style>
@@ -218,15 +219,20 @@
         <div id="image-preview-bar">
             <div style="display:flex; align-items:center;">
                 <img id="preview-thumb" src="" alt="Preview">
-                <span>Photo attached</span>
+                <span id="preview-status">Photo attached</span>
             </div>
             <button id="remove-img-btn" type="button" style="background:none; border:none; color:#ea4335; font-weight:bold; cursor:pointer;">✕ Remove</button>
         </div>
 
         <div class="input-area">
-            <label for="image-input" class="icon-btn" title="Upload or Take Photo">📷</label>
-            <input type="file" id="image-input" accept="image/*" style="display:none;">
+            <input type="file" id="camera-input" accept="image/*" capture="environment" style="display:none;">
+            <button id="cam-btn" class="icon-btn" type="button" title="Open Camera">📷</button>
+
+            <input type="file" id="gallery-input" accept="image/*" style="display:none;">
+            <button id="gal-btn" class="icon-btn" type="button" title="Choose from Gallery">🖼️</button>
+
             <button id="mic-btn" class="icon-btn" type="button" title="Voice Input">🎤</button>
+
             <input type="text" id="user-input" placeholder="Ask or speak...">
             <button id="send-btn" type="button">Send</button>
         </div>
@@ -239,9 +245,15 @@
         const clearBtn = document.getElementById("clear-btn");
         const themeBtn = document.getElementById("theme-btn");
         const personaSelect = document.getElementById("persona-select");
-        const imageInput = document.getElementById("image-input");
+
+        const camBtn = document.getElementById("cam-btn");
+        const cameraInput = document.getElementById("camera-input");
+        const galBtn = document.getElementById("gal-btn");
+        const galleryInput = document.getElementById("gallery-input");
+
         const previewBar = document.getElementById("image-preview-bar");
         const previewThumb = document.getElementById("preview-thumb");
+        const previewStatus = document.getElementById("preview-status");
         const removeImgBtn = document.getElementById("remove-img-btn");
         const micBtn = document.getElementById("mic-btn");
 
@@ -267,7 +279,7 @@
             chatHistory = new Array();
         }
 
-        function renderMessage(text, type, imageSrc = null) {
+                function renderMessage(text, type, imageSrc = null) {
             const msgDiv = document.createElement("div");
             msgDiv.classList.add("message");
 
@@ -285,10 +297,7 @@
                 msgDiv.classList.add("error-msg");
                 msgDiv.textContent = text;
             } else {
-        
                 msgDiv.classList.add("ai-msg");
-
-                
                 msgDiv.innerHTML = (typeof marked !== "undefined") ? marked.parse(text) : text;
             }
 
@@ -298,20 +307,139 @@
         }
 
         chatHistory.forEach(msg => {
-            if (msg.parts && msg.parts[0]) {
-                renderMessage(msg.parts[0].text, msg.role === "user" ? "user" : "ai");
+            if (msg.parts && msg.parts.length > 0) {
+                const textPart = msg.parts.find(p => p.text);
+                renderMessage(textPart ? textPart.text : "", msg.role === "user" ? "user" : "ai");
             }
         });
 
+        function processSelectedImage(file) {
+            if (!file) return;
+            previewBar.style.display = "flex";
+            previewStatus.textContent = "Compressing photo...";
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement("canvas");
+                    const maxW = 800;
+                    const scale = Math.min(1, maxW / img.width);
+                    canvas.width = img.width * scale;
+                    canvas.height = img.height * scale;
+                    const ctx = canvas.getContext("2d");
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                    const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.75);
+                    selectedImageBase64 = compressedDataUrl.split(",").pop();
+                    selectedImageMime = "image/jpeg";
+                    previewThumb.src = compressedDataUrl;
+                    previewStatus.textContent = "Photo ready to send";
+                };
+                img.onerror = () => {
+                    previewBar.style.display = "none";
+                    renderMessage("Could not read this image format.", "error");
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        camBtn.addEventListener("click", () => cameraInput.click());
+        cameraInput.addEventListener("change", (e) => {
+            if (e.target.files && e.target.files.length > 0) {
+                processSelectedImage(e.target.files.item(0));
+            }
+        });
+
+        galBtn.addEventListener("click", () => galleryInput.click());
+        galleryInput.addEventListener("change", (e) => {
+            if (e.target.files && e.target.files.length > 0) {
+                processSelectedImage(e.target.files.item(0));
+            }
+        });
+
+        removeImgBtn.addEventListener("click", () => {
+            selectedImageBase64 = null;
+            cameraInput.value = "";
+            galleryInput.value = "";
+            previewBar.style.display = "none";
+        });
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRecognition) {
+            const recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.interimResults = false;
+
+            micBtn.addEventListener("click", () => {
+                if (micBtn.classList.contains("recording")) {
+                    recognition.stop();
+                    return;
+                }
+                recognition.lang = personaSelect.value.includes("Tamil") ? "ta-IN" : "en-IN";
+                micBtn.classList.add("recording");
+                userInput.placeholder = "Listening...";
+                try {
+                    recognition.start();
+                } catch (err) {
+                    micBtn.classList.remove("recording");
+                    userInput.placeholder = "Ask or speak...";
+                }
+            });
+
+            recognition.onresult = (event) => {
+                const transcript = event.results.item(0).item(0).transcript;
+                userInput.value = (userInput.value ? userInput.value + " " : "") + transcript;
+            };
+
+            recognition.onend = () => {
+                micBtn.classList.remove("recording");
+                userInput.placeholder = "Ask or speak...";
+            };
+
+            recognition.onerror = (event) => {
+                micBtn.classList.remove("recording");
+                userInput.placeholder = "Ask or speak...";
+                renderMessage("Mic error: " + event.error + " (Check Chrome microphone permission)", "error");
+            };
+        } else {
+            micBtn.addEventListener("click", () => {
+                renderMessage("Voice input is not supported in this browser. Open in Google Chrome.", "error");
+            });
+        }
+
         async function sendMessage() {
             const text = userInput.value.trim();
-            if (!text) return;
+            if (!text && !selectedImageBase64) return;
 
-            renderMessage(text, "user");
-            chatHistory.push({ role: "user", parts: [{ text: text }] });
-            localStorage.setItem("my_ai_history", JSON.stringify(chatHistory));
+            const promptText = text || "Describe this image in detail.";
+            const userParts = new Array();
+            userParts.push({ text: promptText });
+            let previewSrc = null;
+
+            if (selectedImageBase64) {
+                userParts.push({
+                    image_data: selectedImageBase64,
+                    mime_type: selectedImageMime
+                });
+                previewSrc = `data:${selectedImageMime};base64,${selectedImageBase64}`;
+            }
+
+            renderMessage(promptText, "user", previewSrc);
+            chatHistory.push({ role: "user", parts: userParts });
+
+            const storageSafeHistory = chatHistory.map(m => ({
+                role: m.role,
+                parts: m.parts.filter(p => p.text)
+            }));
+            localStorage.setItem("my_ai_history", JSON.stringify(storageSafeHistory));
 
             userInput.value = "";
+            selectedImageBase64 = null;
+            cameraInput.value = "";
+            galleryInput.value = "";
+            previewBar.style.display = "none";
             sendBtn.disabled = true;
 
             const loadingBubble = renderMessage("Thinking...", "ai");
@@ -320,7 +448,10 @@
                 const response = await fetch("/api/chat", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ history: chatHistory })
+                    body: JSON.stringify({
+                        history: chatHistory,
+                        system_prompt: personaSelect.value
+                    })
                 });
 
                 const rawText = await response.text();
@@ -332,8 +463,14 @@
                         renderMessage("API Error: " + data.error, "error");
                     } else if (data.reply) {
                         renderMessage(data.reply, "ai");
-                        chatHistory.push({ role: "model", parts: [{ text: data.reply }] });
-                        localStorage.setItem("my_ai_history", JSON.stringify(chatHistory));
+                        const modelParts = new Array();
+                        modelParts.push({ text: data.reply });
+                        chatHistory.push({ role: "model", parts: modelParts });
+                        const updatedSafeHistory = chatHistory.map(m => ({
+                            role: m.role,
+                            parts: m.parts.filter(p => p.text)
+                        }));
+                        localStorage.setItem("my_ai_history", JSON.stringify(updatedSafeHistory));
                     } else {
                         renderMessage("Unexpected response: " + rawText, "error");
                     }
@@ -350,7 +487,7 @@
         }
 
         clearBtn.addEventListener("click", () => {
-            chatHistory = [];
+            chatHistory = new Array();
             localStorage.removeItem("my_ai_history");
             chatBox.innerHTML = "";
         });
