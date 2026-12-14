@@ -3,6 +3,9 @@ const userInput = document.getElementById("user-input");
 const sendBtn = document.getElementById("send-btn");
 const clearBtn = document.getElementById("clear-btn");
 
+// Visual confirmation that the updated script.js loaded
+userInput.placeholder = "Ask anything (v2)...";
+
 let chatHistory = [];
 try {
     chatHistory = JSON.parse(localStorage.getItem("my_ai_history")) || [];
@@ -30,7 +33,6 @@ function renderMessage(text, type) {
     return msgDiv;
 }
 
-// Restore saved messages
 chatHistory.forEach(msg => {
     if (msg.parts && msg.parts[0]) {
         renderMessage(msg.parts[0].text, msg.role === "user" ? "user" : "ai");
