@@ -23,22 +23,28 @@ async function sendMessage() {
     sendBtn.disabled = true;
 
     try {
-        const response = await fetch("/api/chat", {
+                const response = await fetch("/api/chat", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ history: chatHistory })
         });
 
-        const data = await response.json();
+        const rawText = await response.text();
+        loadingBubble.remove();
 
-        if (data.error) {
-            addMessage("Error: " + data.error, false);
-        } else {
-            addMessage(data.reply, false);
-            chatHistory.push({ role: "model", parts: [{ text: data.reply }] });
+        try {
+            const data = JSON.parse(rawText);
+            if (data.error) {
+                renderMessage("**API Error:** " + data.error, false);
+            } else {
+                renderMessage(data.reply, false);
+                chatHistory.push({ role: "model", parts: [{ text: data.reply }] });
+                localStorage.setItem("my_ai_history", JSON.stringify(chatHistory));
+            }
+        } catch (parseErr) {
+            renderMessage(`**Server Error (${response.status}):** ${rawText.slice(0, 150)}`, false);
         }
-    } catch (error) {
-        addMessage("Network error: Could not connect to server.", false);
+        
     } finally {
         sendBtn.disabled = false;
         userInput.focus();
