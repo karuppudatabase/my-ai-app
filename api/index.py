@@ -3,7 +3,7 @@ import requests
 from flask import Flask, request, jsonify
 
 app = Flask(__name__)
-KEY = "AIzaSyBHyrVewuYlCbqrP375Z4q5UabqvtmHpIY"
+KEY = os.environ.get("GEMINI_API_KEY") or "AIzaSyBHyrVewuYlCbqrP375Z4q5UabqvtmHpIY"
 
 @app.route("/favicon.ico")
 def fav():
@@ -53,19 +53,29 @@ def handle(p):
     err_msg = ""
     for mdl in ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"]:
         try:
-            r = requests.post(endpoint, headers=headers, json={"model": mdl, "store": False, "input": turns}, timeout=20)
+            r = requests.post(endpoint, headers=headers, json={"model": mdl, "store": False, "input": turns}, timeout=25)
             out = r.json()
+
+            # Unwrap if Google returns a list instead of a dictionary
+            if isinstance(out, list):
+                out = out[0] if len(out) > 0 and isinstance(out[0], dict) else {"error": str(out)}
+
+            if not isinstance(out, dict):
+                err_msg = str(out)
+                continue
+
             if "error" in out:
                 e = out["error"]
                 err_msg = e.get("message", str(e)) if isinstance(e, dict) else str(e)
                 continue
+
             for st in reversed(out.get("steps", [])):
-                if st.get("type") == "model_output":
+                if isinstance(st, dict) and st.get("type") == "model_output":
                     for c in st.get("content", []):
-                        if c.get("type") == "text" and c.get("text"):
+                        if isinstance(c, dict) and c.get("type") == "text" and c.get("text"):
                             return jsonify({"reply": c["text"]})
         except Exception as ex:
             err_msg = str(ex)
 
-    return jsonify({"error": err_msg}), 503
+    return jsonify({"error": err_msg or "No response from Gemini"}), 503
     
