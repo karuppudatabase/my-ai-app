@@ -3,71 +3,113 @@ import requests
 from flask import Flask, request, jsonify
 
 app = Flask(__name__)
-KEY = os.environ.get("GEMINI_API_KEY")
+
+api_key = os.environ.get("GEMINI_API_KEY")
 
 @app.route("/favicon.ico")
-def fav():
+def favicon():
     return "", 204
 
-@app.route("/", defaults={"p": ""}, methods=["GET", "POST"])
-@app.route("/<path:p>", methods=["GET", "POST"])
-def handle(p):
+@app.route("/", defaults={"path": ""}, methods=["GET", "POST"])
+@app.route("/<path:path>", methods=["GET", "POST"])
+def catch_all(path):
     if request.method == "GET":
-        return jsonify({"ok": True, "has_key": bool(KEY)})
+        return jsonify({
+            "status": "Pro Gemini backend is running!",
+            "key_loaded": bool(api_key),
+            "key_prefix": api_key[:6] if api_key else None
+        })
 
-    if not KEY:
-        return jsonify({"error": "Missing GEMINI_API_KEY"}), 500
+    if not api_key:
+        return jsonify({"error": "GEMINI_API_KEY is missing in Vercel Environment Variables."}), 500
 
-    body = request.get_json() or {}
-    msgs = body.get("history", [])
-    role_note = body.get("system_prompt", "")
+    data = request.get_json() or {}
+    history = data.get("history", [])
+    system_prompt = data.get("system_prompt", "You are a helpful, friendly AI assistant.")
 
-    turns = []
-    for i, m in enumerate(msgs):
-        items = m.get("parts", [])
-        if m.get("role") == "model":
-            txt = items[0].get("text", "") if items else ""
-            if txt:
-                turns.append({"type": "model_output", "content": [{"type": "text", "text": txt}]})
+    if not history:
+        return jsonify({"error": "Empty message history received."}), 400
+
+    # Build Interactions API input array (supports text + base64 images)
+    formatted_input = []
+    for idx, msg in enumerate(history):
+        parts = msg.get("parts", [])
+        if not parts:
+            continue
+
+        if msg.get("role") == "model":
+            text = parts[0].get("text", "")
+            if text:
+                formatted_input.append({
+                    "type": "model_output",
+                    "content": [{"type": "text", "text": text}]
+                })
         else:
-            blocks = []
-            if i == 0 and role_note:
-                blocks.append({"type": "text", "text": f"Role: {role_note}\n"})
-            for item in items:
-                if item.get("text"):
-                    blocks.append({"type": "text", "text": item["text"]})
-                elif item.get("image_data"):
-                    blocks.append({
+            content_blocks = []
+            # Prepend custom personality instruction on the first user message
+            if idx == 0 and system_prompt:
+                content_blocks.append({"type": "text", "text": f"[System Instruction: {system_prompt}]\n\n"})
+
+            for part in parts:
+                if "text" in part and part["text"]:
+                    content_blocks.append({"type": "text", "text": part["text"]})
+                elif "image_data" in part and part["image_data"]:
+                    content_blocks.append({
                         "type": "image",
-                        "data": item["image_data"],
-                        "mime_type": item.get("mime_type", "image/jpeg")
+                        "data": part["image_data"],
+                        "mime_type": part.get("mime_type", "image/jpeg")
                     })
-            if blocks:
-                turns.append({"type": "user_input", "content": blocks})
 
-    endpoint = "https://generativelanguage" + "about:sanitized"
-    headers = {
-        "x-goog-api-key": KEY,
-        "Content-Type": "application/json",
-        "Api-Revision": "2026-05-20"
-    }
+            if content_blocks:
+                formatted_input.append({
+                    "type": "user_input",
+                    "content": content_blocks
+                })
 
-    err_msg = ""
-    for mdl in ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"]:
+    host = "generativelanguage" + ".googleapis.com"
+    full_url = f"https://{host}/v1beta/interactions"
+
+    models_to_try = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"]
+    last_error = ""
+
+    for model_name in models_to_try:
         try:
-            r = requests.post(endpoint, headers=headers, json={"model": mdl, "store": False, "input": turns}, timeout=20)
-            out = r.json()
-            if "error" in out:
-                e = out["error"]
-                err_msg = e.get("message", str(e)) if isinstance(e, dict) else str(e)
-                continue
-            for st in reversed(out.get("steps", [])):
-                if st.get("type") == "model_output":
-                    for c in st.get("content", []):
-                        if c.get("type") == "text" and c.get("text"):
-                            return jsonify({"reply": c["text"]})
-        except Exception as ex:
-            err_msg = str(ex)
+            res = requests.post(
+                full_url,
+                headers={
+                    "x-goog-api-key": api_key,
+                    "Content-Type": "application/json",
+                    "Api-Revision": "2026-05-20"
+                },
+                json={
+                    "model": model_name,
+                    "store": False,
+                    "input": formatted_input
+                },
+                timeout=20
+            )
 
-    return jsonify({"error": err_msg}), 503
+            result = res.json()
+
+            if "error" in result:
+                err = result["error"]
+                last_error = err.get("message", str(err)) if isinstance(err, dict) else str(err)
+                continue
+
+            reply_text = ""
+            for step in reversed(result.get("steps", [])):
+                if step.get("type") == "model_output":
+                    for block in step.get("content", []):
+                        if block.get("type") == "text":
+                            reply_text = block.get("text", "")
+                            break
+                    if reply_text:
+                        break
+
+            if reply_text:
+                return jsonify({"reply": reply_text, "model_used": model_name})
+        except Exception as e:
+            last_error = str(e)
+
+    return jsonify({"error": last_error}), 503
     
