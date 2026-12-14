@@ -3,7 +3,7 @@ import requests
 from flask import Flask, request, jsonify
 
 app = Flask(__name__)
-KEY = os.environ.get("GEMINI_API_KEY") or "AIzaSyBHyrVewuYlCbqrP375Z4q5UabqvtmHpIY"
+KEY = "AIzaSyBHyrVewuYlCbqrP375Z4q5UabqvtmHpIY"
 
 @app.route("/favicon.ico")
 def fav():
@@ -56,7 +56,6 @@ def handle(p):
             r = requests.post(endpoint, headers=headers, json={"model": mdl, "store": False, "input": turns}, timeout=25)
             out = r.json()
 
-            # Unwrap if Google returns a list instead of a dictionary
             if isinstance(out, list):
                 out = out[0] if len(out) > 0 and isinstance(out[0], dict) else {"error": str(out)}
 
