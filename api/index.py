@@ -1,11 +1,17 @@
 import os
 from flask import Flask, request, jsonify
 from google import genai
+from google.genai import types
 
 app = Flask(__name__)
 
 api_key = os.environ.get("GEMINI_API_KEY")
-client = genai.Client(api_key=api_key)
+
+# 8-second timeout so Vercel never hangs indefinitely
+client = genai.Client(
+    api_key=api_key,
+    http_options=types.HttpOptions(timeout=8000)
+)
 
 @app.route("/favicon.ico")
 def favicon():
@@ -24,9 +30,11 @@ def catch_all(path):
     try:
         data = request.get_json() or {}
         history = data.get("history", [])
-        
+        if not history:
+            return jsonify({"error": "Empty message history received."}), 400
+
         response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
+            model="gemini-2.5-flash",
             contents=history
         )
         return jsonify({"reply": response.text})
