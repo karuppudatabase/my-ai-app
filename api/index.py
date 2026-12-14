@@ -10,6 +10,7 @@ GEMINI_API_KEY = "AQ.Ab8RN6Ln6_evo4-y8rz1SQq6Fyx_bGnB3oRZtJ5DRyHsiV8JoQ"
 client = genai.Client(api_key=GEMINI_API_KEY)
 
 @app.route("/api/chat", methods=["POST"])
+@app.route("/chat", methods=["POST"])
 def chat():
     try:
         data = request.get_json()
