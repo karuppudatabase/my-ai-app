@@ -312,7 +312,21 @@
                 renderMessage(textPart ? textPart.text : "", msg.role === "user" ? "user" : "ai");
             }
         });
-
+        
+fetch("/api/history")
+    .then(res => res.json())
+    .then(data => {
+        if (data.cloud_enabled && Array.isArray(data.history) && data.history.length > 0) {
+            chatHistory = data.history;
+            localStorage.setItem("my_ai_history", JSON.stringify(chatHistory));
+            chatBox.innerHTML = "";
+            chatHistory.forEach(msg => {
+                const textPart = msg.parts.find(p => p.text);
+                if (textPart) renderMessage(textPart.text, msg.role === "user" ? "user" : "ai");
+            });
+        }
+    });
+        
         function processSelectedImage(file) {
             if (!file) return;
             previewBar.style.display = "flex";
@@ -487,10 +501,12 @@
         }
 
         clearBtn.addEventListener("click", () => {
-            chatHistory = new Array();
-            localStorage.removeItem("my_ai_history");
-            chatBox.innerHTML = "";
-        });
+    chatHistory = new Array();
+    localStorage.removeItem("my_ai_history");
+    chatBox.innerHTML = "";
+    fetch("/api/history", { method: "DELETE" });
+});
+        
 
         sendBtn.addEventListener("click", sendMessage);
         userInput.addEventListener("keypress", (e) => {
