@@ -1,11 +1,37 @@
-<!DOCTYPE html>
+
+        
+        <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My AI Assistant</title>
-    <script src="https://jsdelivr.net"></script>
+    <title>My Pro AI Assistant</title>
+    <script src="https://jsdelivr.net" defer></script>
     <style>
+        :root {
+            --bg-body: #f0f2f5;
+            --bg-container: #ffffff;
+            --bg-header: #1a73e8;
+            --bg-ai: #f1f3f4;
+            --text-ai: #202124;
+            --bg-user: #1a73e8;
+            --text-user: #ffffff;
+            --border-color: #e0e0e0;
+            --input-bg: #ffffff;
+            --input-text: #202124;
+        }
+        body.dark {
+            --bg-body: #121212;
+            --bg-container: #1e1e1e;
+            --bg-header: #262626;
+            --bg-ai: #2c2c2c;
+            --text-ai: #e8eaed;
+            --bg-user: #2563eb;
+            --text-user: #ffffff;
+            --border-color: #333333;
+            --input-bg: #2c2c2c;
+            --input-text: #ffffff;
+        }
         * {
             box-sizing: border-box;
             margin: 0;
@@ -13,38 +39,50 @@
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
         body {
-            background-color: #f0f2f5;
+            background-color: var(--bg-body);
             display: flex;
             justify-content: center;
             align-items: center;
             height: 100dvh;
+            transition: background 0.2s;
         }
         .chat-container {
             width: 100%;
-            max-width: 750px;
+            max-width: 780px;
             height: 100dvh;
-            background: #ffffff;
+            background: var(--bg-container);
             display: flex;
             flex-direction: column;
             overflow: hidden;
         }
         header {
-            background: #1a73e8;
+            background: var(--bg-header);
             color: white;
-            padding: 14px 18px;
+            padding: 12px 14px;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 8px;
             flex-shrink: 0;
         }
-        .clear-btn {
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        select, .top-btn {
             background: rgba(255, 255, 255, 0.2);
             color: white;
             border: none;
-            padding: 6px 12px;
-            font-size: 14px;
+            padding: 6px 10px;
+            font-size: 13px;
             border-radius: 6px;
             cursor: pointer;
+            outline: none;
+        }
+        select option {
+            background: #202124;
+            color: white;
         }
         .chat-box {
             flex: 1;
@@ -62,15 +100,21 @@
             word-wrap: break-word;
         }
         .user-msg {
-            background: #1a73e8;
-            color: white;
+            background: var(--bg-user);
+            color: var(--text-user);
             align-self: flex-end;
             border-bottom-right-radius: 2px;
             white-space: pre-wrap;
         }
+        .user-msg img {
+            max-width: 200px;
+            border-radius: 8px;
+            display: block;
+            margin-bottom: 6px;
+        }
         .ai-msg {
-            background: #f1f3f4;
-            color: #202124;
+            background: var(--bg-ai);
+            color: var(--text-ai);
             align-self: flex-start;
             border-bottom-left-radius: 2px;
         }
@@ -84,7 +128,7 @@
         .ai-msg p:last-child { margin-bottom: 0; }
         .ai-msg ul, .ai-msg ol { margin-left: 20px; margin-bottom: 8px; }
         .ai-msg pre {
-            background: #1e1e1e;
+            background: #111;
             color: #f8f8f2;
             padding: 10px;
             border-radius: 6px;
@@ -92,29 +136,62 @@
             margin: 8px 0;
             font-size: 13px;
         }
+        #image-preview-bar {
+            display: none;
+            padding: 8px 14px;
+            background: var(--bg-ai);
+            border-top: 1px solid var(--border-color);
+            align-items: center;
+            justify-content: space-between;
+            font-size: 13px;
+            color: var(--text-ai);
+        }
+        #image-preview-bar img {
+            height: 44px;
+            border-radius: 6px;
+            margin-right: 10px;
+        }
         .input-area {
             display: flex;
-            padding: 12px;
-            border-top: 1px solid #e0e0e0;
-            gap: 8px;
-            background: #fff;
+            padding: 10px;
+            border-top: 1px solid var(--border-color);
+            gap: 6px;
+            background: var(--bg-container);
+            align-items: center;
             flex-shrink: 0;
         }
-        input {
+        .icon-btn {
+            background: var(--bg-ai);
+            color: var(--text-ai);
+            border: 1px solid var(--border-color);
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        .icon-btn.recording {
+            background: #ea4335;
+            color: white;
+            border-color: #ea4335;
+        }
+        input[type="text"] {
             flex: 1;
-            padding: 12px;
-            border: 1px solid #ccc;
+            min-width: 0;
+            padding: 11px 12px;
+            border: 1px solid var(--border-color);
+            background: var(--input-bg);
+            color: var(--input-text);
             border-radius: 8px;
             font-size: 16px;
             outline: none;
         }
         button#send-btn {
-            padding: 12px 20px;
+            padding: 11px 16px;
             background: #1a73e8;
             color: white;
             border: none;
             border-radius: 8px;
-            font-size: 16px;
+            font-size: 15px;
             cursor: pointer;
         }
         button:disabled { background: #9aa0a6; }
@@ -123,12 +200,33 @@
 <body>
     <div class="chat-container">
         <header>
-            <h2>My AI Chat</h2>
-            <button id="clear-btn" class="clear-btn">New Chat</button>
+            <h3 style="font-size: 17px;">My AI</h3>
+            <div class="header-controls">
+                <select id="persona-select" title="AI Role">
+                    <option value="You are a helpful, friendly AI assistant.">General AI</option>
+                    <option value="You are an expert Python and web developer. Give clean, working code examples.">Coder</option>
+                    <option value="You are a friendly bilingual assistant. Reply naturally in Tamil and Tanglish mixed with simple English.">Tamil / Tanglish</option>
+                </select>
+                <button id="theme-btn" class="top-btn" title="Dark/Light Mode">🌙</button>
+                <button id="clear-btn" class="top-btn">New</button>
+            </div>
         </header>
+
         <div id="chat-box" class="chat-box"></div>
+
+        <div id="image-preview-bar">
+            <div style="display:flex; align-items:center;">
+                <img id="preview-thumb" src="" alt="Preview">
+                <span>Photo attached</span>
+            </div>
+            <button id="remove-img-btn" style="background:none; border:none; color:#ea4335; font-weight:bold; cursor:pointer;">✕ Remove</button>
+        </div>
+
         <div class="input-area">
-            <input type="text" id="user-input" placeholder="Ask anything...">
+            <input type="file" id="image-input" accept="image/*" style="display:none;">
+            <button id="img-btn" class="icon-btn" title="Upload Photo">📷</button>
+            <button id="mic-btn" class="icon-btn" title="Voice Input">🎤</button>
+            <input type="text" id="user-input" placeholder="Ask or speak...">
             <button id="send-btn">Send</button>
         </div>
     </div>
@@ -138,7 +236,31 @@
         const userInput = document.getElementById("user-input");
         const sendBtn = document.getElementById("send-btn");
         const clearBtn = document.getElementById("clear-btn");
+        const themeBtn = document.getElementById("theme-btn");
+        const personaSelect = document.getElementById("persona-select");
+        const imgBtn = document.getElementById("img-btn");
+        const imageInput = document.getElementById("image-input");
+        const previewBar = document.getElementById("image-preview-bar");
+        const previewThumb = document.getElementById("preview-thumb");
+        const removeImgBtn = document.getElementById("remove-img-btn");
+        const micBtn = document.getElementById("mic-btn");
 
+        let selectedImageBase64 = null;
+        let selectedImageMime = "image/jpeg";
+
+        // 1. Dark Mode Setup
+        if (localStorage.getItem("my_ai_theme") === "dark") {
+            document.body.classList.add("dark");
+            themeBtn.textContent = "☀️";
+        }
+        themeBtn.addEventListener("click", () => {
+            document.body.classList.toggle("dark");
+            const isDark = document.body.classList.contains("dark");
+            themeBtn.textContent = isDark ? "☀️" : "🌙";
+            localStorage.setItem("my_ai_theme", isDark ? "dark" : "light");
+        });
+
+        // 2. Chat History Setup
         let chatHistory = [];
         try {
             chatHistory = JSON.parse(localStorage.getItem("my_ai_history")) || [];
@@ -146,18 +268,26 @@
             chatHistory = [];
         }
 
-        function renderMessage(text, type) {
+        function renderMessage(text, type, imageSrc = null) {
             const msgDiv = document.createElement("div");
             msgDiv.classList.add("message");
 
             if (type === "user") {
                 msgDiv.classList.add("user-msg");
-                msgDiv.textContent = text;
+                if (imageSrc) {
+                    const img = document.createElement("img");
+                    img.src = imageSrc;
+                    msgDiv.appendChild(img);
+                }
+                const span = document.createElement("span");
+                span.textContent = text;
+                msgDiv.appendChild(span);
             } else if (type === "error") {
                 msgDiv.classList.add("error-msg");
                 msgDiv.textContent = text;
             } else {
                 msgDiv.classList.add("ai-msg");
+                
                 msgDiv.innerHTML = (typeof marked !== "undefined") ? marked.parse(text) : text;
             }
 
