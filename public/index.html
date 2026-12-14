@@ -42,7 +42,6 @@
             justify-content: center;
             align-items: center;
             height: 100dvh;
-            transition: background 0.2s;
         }
         .chat-container {
             width: 100%;
@@ -166,6 +165,10 @@
             border-radius: 8px;
             font-size: 16px;
             cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
         }
         .icon-btn.recording {
             background: #ea4335;
@@ -205,8 +208,8 @@
                     <option value="You are an expert Python and web developer. Give clean, working code examples.">Coder</option>
                     <option value="You are a friendly bilingual assistant. Reply naturally in Tamil and Tanglish mixed with simple English.">Tamil / Tanglish</option>
                 </select>
-                <button id="theme-btn" class="top-btn" title="Dark/Light Mode">🌙</button>
-                <button id="clear-btn" class="top-btn">New</button>
+                <button id="theme-btn" class="top-btn" type="button" title="Dark/Light Mode">🌙</button>
+                <button id="clear-btn" class="top-btn" type="button">New</button>
             </div>
         </header>
 
@@ -217,15 +220,15 @@
                 <img id="preview-thumb" src="" alt="Preview">
                 <span>Photo attached</span>
             </div>
-            <button id="remove-img-btn" style="background:none; border:none; color:#ea4335; font-weight:bold; cursor:pointer;">✕ Remove</button>
+            <button id="remove-img-btn" type="button" style="background:none; border:none; color:#ea4335; font-weight:bold; cursor:pointer;">✕ Remove</button>
         </div>
 
         <div class="input-area">
+            <label for="image-input" class="icon-btn" title="Upload or Take Photo">📷</label>
             <input type="file" id="image-input" accept="image/*" style="display:none;">
-            <button id="img-btn" class="icon-btn" title="Upload Photo">📷</button>
-            <button id="mic-btn" class="icon-btn" title="Voice Input">🎤</button>
+            <button id="mic-btn" class="icon-btn" type="button" title="Voice Input">🎤</button>
             <input type="text" id="user-input" placeholder="Ask or speak...">
-            <button id="send-btn">Send</button>
+            <button id="send-btn" type="button">Send</button>
         </div>
     </div>
 
@@ -236,7 +239,6 @@
         const clearBtn = document.getElementById("clear-btn");
         const themeBtn = document.getElementById("theme-btn");
         const personaSelect = document.getElementById("persona-select");
-        const imgBtn = document.getElementById("img-btn");
         const imageInput = document.getElementById("image-input");
         const previewBar = document.getElementById("image-preview-bar");
         const previewThumb = document.getElementById("preview-thumb");
@@ -246,7 +248,6 @@
         let selectedImageBase64 = null;
         let selectedImageMime = "image/jpeg";
 
-        // 1. Dark Mode Setup
         if (localStorage.getItem("my_ai_theme") === "dark") {
             document.body.classList.add("dark");
             themeBtn.textContent = "☀️";
@@ -258,12 +259,12 @@
             localStorage.setItem("my_ai_theme", isDark ? "dark" : "light");
         });
 
-        // 2. Chat History Setup
-        let chatHistory = [];
+        let chatHistory = new Array();
         try {
-            chatHistory = JSON.parse(localStorage.getItem("my_ai_history")) || [];
+            const saved = JSON.parse(localStorage.getItem("my_ai_history"));
+            if (Array.isArray(saved)) chatHistory = saved;
         } catch (e) {
-            chatHistory = [];
+            chatHistory = new Array();
         }
 
         function renderMessage(text, type, imageSrc = null) {
@@ -284,6 +285,7 @@
                 msgDiv.classList.add("error-msg");
                 msgDiv.textContent = text;
             } else {
+        
                 msgDiv.classList.add("ai-msg");
 
                 
