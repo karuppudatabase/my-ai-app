@@ -1,5 +1,8 @@
 
         
+        
+            
+            
         <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -224,10 +227,10 @@
 
         <div class="input-area">
             <input type="file" id="image-input" accept="image/*" style="display:none;">
-            <button id="img-btn" class="icon-btn" title="Upload Photo">📷</button>
-            <button id="mic-btn" class="icon-btn" title="Voice Input">🎤</button>
+            <button id="img-btn" class="icon-btn" type="button" title="Upload Photo">📷</button>
+            <button id="mic-btn" class="icon-btn" type="button" title="Voice Input">🎤</button>
             <input type="text" id="user-input" placeholder="Ask or speak...">
-            <button id="send-btn">Send</button>
+            <button id="send-btn" type="button">Send</button>
         </div>
     </div>
 
@@ -261,11 +264,12 @@
         });
 
         // 2. Chat History Setup
-        let chatHistory = [];
+        let chatHistory = new Array();
         try {
-            chatHistory = JSON.parse(localStorage.getItem("my_ai_history")) || [];
+            const saved = JSON.parse(localStorage.getItem("my_ai_history"));
+            if (Array.isArray(saved)) chatHistory = saved;
         } catch (e) {
-            chatHistory = [];
+            chatHistory = new Array();
         }
 
         function renderMessage(text, type, imageSrc = null) {
@@ -286,6 +290,7 @@
                 msgDiv.classList.add("error-msg");
                 msgDiv.textContent = text;
             } else {
+                    
                 msgDiv.classList.add("ai-msg");
                 
                 msgDiv.innerHTML = (typeof marked !== "undefined") ? marked.parse(text) : text;
