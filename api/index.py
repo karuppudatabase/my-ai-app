@@ -15,7 +15,7 @@ def favicon():
 def catch_all(path):
     if request.method == "GET":
         return jsonify({
-            "status": "Fast Gemini backend is running!",
+            "status": "Gemini Interactions backend is running!",
             "key_loaded": bool(api_key),
             "key_prefix": api_key[:6] if api_key else None
         })
@@ -28,27 +28,60 @@ def catch_all(path):
     if not history:
         return jsonify({"error": "Empty message history received."}), 400
 
+    # Convert chat history to Interactions API format
+    formatted_input = []
+    for msg in history:
+        text = msg.get("parts", [{}])[0].get("text", "")
+        if not text:
+            continue
+        if msg.get("role") == "model":
+            formatted_input.append({
+                "type": "model_output",
+                "content": [{"type": "text", "text": text}]
+            })
+        else:
+            formatted_input.append({
+                "type": "user_input",
+                "content": [{"type": "text", "text": text}]
+            })
+
     host = "generativelanguage" + ".googleapis.com"
-    full_url = f"https://{host}/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}"
+    full_url = f"https://{host}/v1beta/interactions"
 
     try:
         res = requests.post(
             full_url,
-            headers={"Content-Type": "application/json"},
-            json={"contents": history},
+            headers={
+                "x-goog-api-key": api_key,
+                "Content-Type": "application/json",
+                "Api-Revision": "2026-05-20"
+            },
+            json={
+                "model": "gemini-3.5-flash-lite",
+                "store": False,
+                "input": formatted_input
+            },
             timeout=15
         )
-
-        if not res.text:
-            return jsonify({"error": f"Empty response from Google (HTTP {res.status_code})"}), 502
 
         result = res.json()
 
         if "error" in result:
-            return jsonify({"error": result["error"].get("message", "Gemini API Error")}), 400
+            err_msg = result["error"].get("message", str(result["error"])) if isinstance(result["error"], dict) else str(result["error"])
+            return jsonify({"error": err_msg}), 400
 
-        reply = result["candidates"][0]["content"]["parts"][0]["text"]
-        return jsonify({"reply": reply})
+        # Extract the reply text from the completed interaction steps
+        reply_text = ""
+        for step in reversed(result.get("steps", [])):
+            if step.get("type") == "model_output":
+                for block in step.get("content", []):
+                    if block.get("type") == "text":
+                        reply_text = block.get("text", "")
+                        break
+                if reply_text:
+                    break
+
+        return jsonify({"reply": reply_text or "No text returned."})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
         
