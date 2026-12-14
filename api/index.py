@@ -15,7 +15,7 @@ def favicon():
 def catch_all(path):
     if request.method == "GET":
         return jsonify({
-            "status": "Gemini Interactions backend is running!",
+            "status": "Pro Gemini backend is running!",
             "key_loaded": bool(api_key),
             "key_prefix": api_key[:6] if api_key else None
         })
@@ -25,63 +25,91 @@ def catch_all(path):
 
     data = request.get_json() or {}
     history = data.get("history", [])
+    system_prompt = data.get("system_prompt", "You are a helpful, friendly AI assistant.")
+
     if not history:
         return jsonify({"error": "Empty message history received."}), 400
 
-    # Convert chat history to Interactions API format
+    # Build Interactions API input array (supports text + base64 images)
     formatted_input = []
-    for msg in history:
-        text = msg.get("parts", [{}])[0].get("text", "")
-        if not text:
+    for idx, msg in enumerate(history):
+        parts = msg.get("parts", [])
+        if not parts:
             continue
+
         if msg.get("role") == "model":
-            formatted_input.append({
-                "type": "model_output",
-                "content": [{"type": "text", "text": text}]
-            })
+            text = parts[0].get("text", "")
+            if text:
+                formatted_input.append({
+                    "type": "model_output",
+                    "content": [{"type": "text", "text": text}]
+                })
         else:
-            formatted_input.append({
-                "type": "user_input",
-                "content": [{"type": "text", "text": text}]
-            })
+            content_blocks = []
+            # Prepend custom personality instruction on the first user message
+            if idx == 0 and system_prompt:
+                content_blocks.append({"type": "text", "text": f"[System Instruction: {system_prompt}]\n\n"})
+
+            for part in parts:
+                if "text" in part and part["text"]:
+                    content_blocks.append({"type": "text", "text": part["text"]})
+                elif "image_data" in part and part["image_data"]:
+                    content_blocks.append({
+                        "type": "image",
+                        "data": part["image_data"],
+                        "mime_type": part.get("mime_type", "image/jpeg")
+                    })
+
+            if content_blocks:
+                formatted_input.append({
+                    "type": "user_input",
+                    "content": content_blocks
+                })
 
     host = "generativelanguage" + ".googleapis.com"
     full_url = f"https://{host}/v1beta/interactions"
 
-    try:
-        res = requests.post(
-            full_url,
-            headers={
-                "x-goog-api-key": api_key,
-                "Content-Type": "application/json",
-                "Api-Revision": "2026-05-20"
-            },
-            json={
-                "model": "gemini-3.5-flash-lite",
-                "store": False,
-                "input": formatted_input
-            },
-            timeout=15
-        )
+    models_to_try = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen"]
+    last_error = ""
 
-        result = res.json()
+    for model_name in models_to_try:
+        try:
+            res = requests.post(
+                full_url,
+                headers={
+                    "x-goog-api-key": api_key,
+                    "Content-Type": "application/json",
+                    "Api-Revision": "2026-05-20"
+                },
+                json={
+                    "model": model_name,
+                    "store": False,
+                    "input": formatted_input
+                },
+                timeout=20
+            )
 
-        if "error" in result:
-            err_msg = result["error"].get("message", str(result["error"])) if isinstance(result["error"], dict) else str(result["error"])
-            return jsonify({"error": err_msg}), 400
+            result = res.json()
 
-        # Extract the reply text from the completed interaction steps
-        reply_text = ""
-        for step in reversed(result.get("steps", [])):
-            if step.get("type") == "model_output":
-                for block in step.get("content", []):
-                    if block.get("type") == "text":
-                        reply_text = block.get("text", "")
+            if "error" in result:
+                err = result["error"]
+                last_error = err.get("message", str(err)) if isinstance(err, dict) else str(err)
+                continue
+
+            reply_text = ""
+            for step in reversed(result.get("steps", [])):
+                if step.get("type") == "model_output":
+                    for block in step.get("content", []):
+                        if block.get("type") == "text":
+                            reply_text = block.get("text", "")
+                            break
+                    if reply_text:
                         break
-                if reply_text:
-                    break
 
-        return jsonify({"reply": reply_text or "No text returned."})
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-        
+            if reply_text:
+                return jsonify({"reply": reply_text, "model_used": model_name})
+        except Exception as e:
+            last_error = str(e)
+
+    return jsonify({"error": last_error}), 503
+    
