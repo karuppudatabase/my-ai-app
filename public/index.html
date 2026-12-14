@@ -1,4 +1,9 @@
-  <!DOCTYPE html>
+
+        
+        
+            
+            
+        <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -42,6 +47,7 @@
             justify-content: center;
             align-items: center;
             height: 100dvh;
+            transition: background 0.2s;
         }
         .chat-container {
             width: 100%;
@@ -144,15 +150,15 @@
             color: var(--text-ai);
         }
         #image-preview-bar img {
-            height: 48px;
+            height: 44px;
             border-radius: 6px;
             margin-right: 10px;
         }
         .input-area {
             display: flex;
-            padding: 10px 8px;
+            padding: 10px;
             border-top: 1px solid var(--border-color);
-            gap: 5px;
+            gap: 6px;
             background: var(--bg-container);
             align-items: center;
             flex-shrink: 0;
@@ -161,14 +167,10 @@
             background: var(--bg-ai);
             color: var(--text-ai);
             border: 1px solid var(--border-color);
-            padding: 10px 10px;
+            padding: 10px 12px;
             border-radius: 8px;
             font-size: 16px;
             cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
         }
         .icon-btn.recording {
             background: #ea4335;
@@ -178,7 +180,7 @@
         input[type="text"] {
             flex: 1;
             min-width: 0;
-            padding: 11px 10px;
+            padding: 11px 12px;
             border: 1px solid var(--border-color);
             background: var(--input-bg);
             color: var(--input-text);
@@ -187,14 +189,13 @@
             outline: none;
         }
         button#send-btn {
-            padding: 11px 14px;
+            padding: 11px 16px;
             background: #1a73e8;
             color: white;
             border: none;
             border-radius: 8px;
             font-size: 15px;
             cursor: pointer;
-            flex-shrink: 0;
         }
         button:disabled { background: #9aa0a6; }
     </style>
@@ -209,8 +210,8 @@
                     <option value="You are an expert Python and web developer. Give clean, working code examples.">Coder</option>
                     <option value="You are a friendly bilingual assistant. Reply naturally in Tamil and Tanglish mixed with simple English.">Tamil / Tanglish</option>
                 </select>
-                <button id="theme-btn" class="top-btn" type="button" title="Dark/Light Mode">🌙</button>
-                <button id="clear-btn" class="top-btn" type="button">New</button>
+                <button id="theme-btn" class="top-btn" title="Dark/Light Mode">🌙</button>
+                <button id="clear-btn" class="top-btn">New</button>
             </div>
         </header>
 
@@ -219,23 +220,15 @@
         <div id="image-preview-bar">
             <div style="display:flex; align-items:center;">
                 <img id="preview-thumb" src="" alt="Preview">
-                <span id="preview-status">Photo attached</span>
+                <span>Photo attached</span>
             </div>
-            <button id="remove-img-btn" type="button" style="background:none; border:none; color:#ea4335; font-weight:bold; cursor:pointer;">✕ Remove</button>
+            <button id="remove-img-btn" style="background:none; border:none; color:#ea4335; font-weight:bold; cursor:pointer;">✕ Remove</button>
         </div>
 
         <div class="input-area">
-            <!-- Direct Camera Input for Mobile -->
-            <input type="file" id="camera-input" accept="image/*" capture="environment" style="display:none;">
-            <button id="cam-btn" class="icon-btn" type="button" title="Open Camera">📷</button>
-
-            <!-- Photo Gallery Input -->
-            <input type="file" id="gallery-input" accept="image/*" style="display:none;">
-            <button id="gal-btn" class="icon-btn" type="button" title="Choose from Gallery">🖼️</button>
-
-            <!-- Voice Microphone -->
+            <input type="file" id="image-input" accept="image/*" style="display:none;">
+            <button id="img-btn" class="icon-btn" type="button" title="Upload Photo">📷</button>
             <button id="mic-btn" class="icon-btn" type="button" title="Voice Input">🎤</button>
-
             <input type="text" id="user-input" placeholder="Ask or speak...">
             <button id="send-btn" type="button">Send</button>
         </div>
@@ -248,21 +241,17 @@
         const clearBtn = document.getElementById("clear-btn");
         const themeBtn = document.getElementById("theme-btn");
         const personaSelect = document.getElementById("persona-select");
-
-        const camBtn = document.getElementById("cam-btn");
-        const cameraInput = document.getElementById("camera-input");
-        const galBtn = document.getElementById("gal-btn");
-        const galleryInput = document.getElementById("gallery-input");
-
+        const imgBtn = document.getElementById("img-btn");
+        const imageInput = document.getElementById("image-input");
         const previewBar = document.getElementById("image-preview-bar");
         const previewThumb = document.getElementById("preview-thumb");
-        const previewStatus = document.getElementById("preview-status");
         const removeImgBtn = document.getElementById("remove-img-btn");
         const micBtn = document.getElementById("mic-btn");
 
         let selectedImageBase64 = null;
         let selectedImageMime = "image/jpeg";
 
+        // 1. Dark Mode Setup
         if (localStorage.getItem("my_ai_theme") === "dark") {
             document.body.classList.add("dark");
             themeBtn.textContent = "☀️";
@@ -274,6 +263,7 @@
             localStorage.setItem("my_ai_theme", isDark ? "dark" : "light");
         });
 
+        // 2. Chat History Setup
         let chatHistory = new Array();
         try {
             const saved = JSON.parse(localStorage.getItem("my_ai_history"));
@@ -283,8 +273,7 @@
         }
 
         function renderMessage(text, type, imageSrc = null) {
-         
-    const msgDiv = document.createElement("div");
+            const msgDiv = document.createElement("div");
             msgDiv.classList.add("message");
 
             if (type === "user") {
@@ -317,76 +306,6 @@
                 renderMessage(msg.parts[0].text, msg.role === "user" ? "user" : "ai");
             }
         });
-                    imageInput.addEventListener("change", (e) => {
-            const file = e.target.files.item(0);
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (event) => {
-                const img = new Image();
-                img.onload = () => {
-                    const canvas = document.createElement("canvas");
-                    const maxW = 800;
-                    const scale = Math.min(1, maxW / img.width);
-                    canvas.width = img.width * scale;
-                    canvas.height = img.height * scale;
-                    const ctx = canvas.getContext("2d");
-                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                    const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.8);
-                    selectedImageBase64 = compressedDataUrl.split(",").pop();
-                    selectedImageMime = "image/jpeg";
-                    previewThumb.src = compressedDataUrl;
-                    previewBar.style.display = "flex";
-                };
-                img.src = event.target.result;
-            };
-            reader.readAsDataURL(file);
-        });
-
-        removeImgBtn.addEventListener("click", () => {
-            selectedImageBase64 = null;
-            imageInput.value = "";
-            previewBar.style.display = "none";
-        });
-
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (SpeechRecognition) {
-            const recognition = new SpeechRecognition();
-            recognition.continuous = false;
-            recognition.interimResults = false;
-
-            micBtn.addEventListener("click", () => {
-                if (micBtn.classList.contains("recording")) {
-                    recognition.stop();
-                    return;
-                }
-                recognition.lang = personaSelect.value.includes("Tamil") ? "ta-IN" : "en-IN";
-                micBtn.classList.add("recording");
-                userInput.placeholder = "Listening...";
-                try {
-                    recognition.start();
-                } catch (err) {
-                    micBtn.classList.remove("recording");
-                    userInput.placeholder = "Ask or speak...";
-                }
-            });
-
-            recognition.onresult = (event) => {
-                const transcript = event.results.item(0).item(0).transcript;
-                userInput.value = (userInput.value ? userInput.value + " " : "") + transcript;
-            };
-
-            recognition.onend = () => {
-                micBtn.classList.remove("recording");
-                userInput.placeholder = "Ask or speak...";
-            };
-
-            recognition.onerror = (event) => {
-                micBtn.classList.remove("recording");
-                userInput.placeholder = "Ask or speak...";
-                renderMessage("Mic error: " + event.error, "error");
-            };
-        }
-            
 
         async function sendMessage() {
             const text = userInput.value.trim();
