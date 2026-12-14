@@ -3,7 +3,7 @@ import requests
 from flask import Flask, request, jsonify
 
 app = Flask(__name__)
-KEY = "AQ.Ab8RN6L_hNVRuKoaE8703JladGvGgI55taK8x0MnHMXqOj6Xyw"
+KEY = "AIzaSyBHyrVewuYlCbqrP375Z4q5UabqvtmHpIY"
 
 @app.route("/favicon.ico")
 def fav():
