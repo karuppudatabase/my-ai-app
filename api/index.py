@@ -1,11 +1,17 @@
 import os
 from flask import Flask, request, jsonify
-from groq import Groq
+from google import genai
+from google.genai import types
 
 app = Flask(__name__)
 
-api_key = os.environ.get("GROQ_API_KEY") or os.environ.get("GEMINI_API_KEY")
-client = Groq(api_key=api_key, timeout=8.0)
+# Reads your AIzaSy... key safely from Vercel Environment Variables
+api_key = os.environ.get("GEMINI_API_KEY")
+
+client = genai.Client(
+    api_key=api_key,
+    http_options=types.HttpOptions(timeout=8000)
+)
 
 @app.route("/favicon.ico")
 def favicon():
@@ -16,40 +22,32 @@ def favicon():
 def catch_all(path):
     if request.method == "GET":
         return jsonify({
-            "status": "Groq backend is running!",
+            "status": "Gemini backend is running!",
             "key_loaded": bool(api_key),
-            "key_prefix": api_key[:4] if api_key else None
+            "key_prefix": api_key[:6] if api_key else None
         })
 
     data = request.get_json() or {}
-    raw_history = data.get("history", [])
-    if not raw_history:
+    history = data.get("history", [])
+    if not history:
         return jsonify({"error": "Empty message history received."}), 400
 
-    messages = [
-        {"role": "system", "content": "You are a helpful, friendly AI assistant."}
-    ]
-    for msg in raw_history:
-        role = "assistant" if msg.get("role") == "model" else "user"
-        text = msg.get("parts", [{}])[0].get("text", "")
-        if text:
-            messages.append({"role": role, "content": text})
-
-    # Active free-tier models on Groq
-    models_to_try = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
+    # Tries active free Gemini Flash models in order
+    models_to_try = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
     last_error = ""
 
     for model_name in models_to_try:
         try:
-            completion = client.chat.completions.create(
+            response = client.models.generate_content(
                 model=model_name,
-                messages=messages
+                contents=history
             )
             return jsonify({
-                "reply": completion.choices[0].message.content,
+                "reply": response.text,
                 "model_used": model_name
             })
         except Exception as e:
             last_error = f"[{model_name}] {str(e)}"
 
     return jsonify({"error": last_error}), 500
+    
